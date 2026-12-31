@@ -13,13 +13,12 @@ name = "napari-bioformats"
 dynamic = ["version"]
 description = "Bio-Formats reader plugin for napari, using bffile"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = "GPL-2.0-or-later"
 classifiers = [
     "Development Status :: 4 - Beta",
     "License :: OSI Approved :: GNU General Public License v2 or later (GPLv2+)",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -27,7 +26,14 @@ classifiers = [
     "Framework :: napari",
     "Typing :: Typed",
 ]
-dependencies = ["napari>=0.5.0", "bffile>=0.1.0"]
+dependencies = [
+    "napari>=0.5.0",
+    "bffile>=0.2.0",
+    # 1.8.1 throttles the Java GC -> Python gc.collect() bridge (jpype#1506),
+    # which otherwise stalls every reader thread at each forced collection.
+    # 1.8.0 is yanked.
+    "jpype1>=1.8.1",
+]
 
 [project.urls]
 homepage = "https://github.com/imaging-formats/napari-bioformats"
@@ -61,7 +67,7 @@ napari-bioformats = { workspace = true }
 # https://docs.astral.sh/ruff
 [tool.ruff]
 line-length = 88
-target-version = "py310"
+target-version = "py311"
 src = ["src"]
 exclude = ["typings"]
 fix = true
@@ -99,7 +105,7 @@ skip-magic-trailing-comma = false # default is false
 
 [tool.pyright]
 include = ["src", "tests"]
-pythonVersion = "3.10"
+pythonVersion = "3.11"
 enableExperimentalFeatures = true
 verboseOutput = true
 venv = ".venv"

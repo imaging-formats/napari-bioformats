@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+import os
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
@@ -16,9 +18,28 @@ if TYPE_CHECKING:
     PathOrPaths = str | Sequence[str]
     ReaderFunction = Callable[[PathOrPaths], list[LayerData]]
 
+log = logging.getLogger(__name__)
+
 # Bio-Formats suffixes have no leading dot, and include '' for extension-less
 # formats, which would make `str.endswith` match every path.
 SUFFIXES = tuple(f".{s}" for s in BioFile.list_supported_suffixes() if s)
+
+
+def _max_readers() -> int:
+    """Readers per file: $NAPARI_BIOFORMATS_READERS, or one per CPU up to 8.
+
+    Each reader decodes on one core, but also costs memory and an open file.
+    bffile only opens the extra ones when a read can use them.
+    """
+    if env := os.environ.get("NAPARI_BIOFORMATS_READERS"):
+        try:
+            if (n := int(env)) >= 1:
+                return n
+        except ValueError:
+            pass
+        log.warning("Ignoring NAPARI_BIOFORMATS_READERS=%r: not an integer >= 1", env)
+    # process_cpu_count (Python 3.13+) counts only the CPUs this process may use
+    return min(8, getattr(os, "process_cpu_count", os.cpu_count)() or 1)
 
 
 def get_reader(path: PathOrPaths) -> ReaderFunction | None:
@@ -32,7 +53,7 @@ def get_reader(path: PathOrPaths) -> ReaderFunction | None:
 def _reader_function(path: PathOrPaths) -> list[LayerData]:
     assert isinstance(path, str), "Should not have been called with multiple paths"
 
-    bf = BioFile(path).open()
+    bf = BioFile(path, max_readers=_max_readers()).open()
     if bf.series_count() == 1:
         indices = [0]
     else:

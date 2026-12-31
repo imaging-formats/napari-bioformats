@@ -1,14 +1,17 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
+from bffile import BioFile
 from napari.components import ViewerModel
 from napari.layers import Image
 
-from napari_bioformats import _series_selector
+from napari_bioformats import _plugin, _series_selector
 from napari_bioformats._plugin import get_reader
 
 if TYPE_CHECKING:
@@ -110,3 +113,41 @@ def test_cancelled_selection_adds_no_layers(fake_file, monkeypatch):
     monkeypatch.setattr(_series_selector, "get_series", lambda bf: [])
 
     assert read(fake_file("series=2")) == [(None,)]  # napari's "nothing to add"
+
+
+@pytest.mark.parametrize(
+    ("env", "cpus", "expected"),
+    [
+        ("", 2, 2),  # one per CPU
+        ("", 64, 8),  # up to 8
+        ("", None, 1),  # unknown CPU count
+        ("1", 64, 1),
+        ("12", 2, 12),
+    ],
+)
+def test_max_readers(monkeypatch, env, cpus, expected):
+    monkeypatch.setenv("NAPARI_BIOFORMATS_READERS", env)
+    monkeypatch.setattr(os, "process_cpu_count", lambda: cpus, raising=False)
+    assert _plugin._max_readers() == expected
+
+
+@pytest.mark.parametrize("env", ["many", "0"])
+def test_invalid_max_readers_is_ignored_with_a_warning(monkeypatch, caplog, env):
+    monkeypatch.setenv("NAPARI_BIOFORMATS_READERS", env)
+    monkeypatch.setattr(os, "process_cpu_count", lambda: 4, raising=False)
+    assert _plugin._max_readers() == 4
+    assert "NAPARI_BIOFORMATS_READERS" in caplog.text
+
+
+def test_pixels_are_the_same_with_several_readers(fake_file, monkeypatch):
+    path = fake_file("sizeZ=12")
+    biofile = Mock(wraps=BioFile)
+    monkeypatch.setattr(_plugin, "BioFile", biofile)
+
+    def read_pixels(max_readers: int) -> np.ndarray:
+        monkeypatch.setenv("NAPARI_BIOFORMATS_READERS", str(max_readers))
+        data = read(path)[0][0]
+        assert biofile.call_args.kwargs["max_readers"] == max_readers
+        return np.asarray(data)
+
+    np.testing.assert_array_equal(read_pixels(1), read_pixels(3))
