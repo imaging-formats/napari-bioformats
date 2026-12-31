@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-import os
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 from bffile import BioFile
+
+from ._names import layer_name
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -32,7 +33,6 @@ def _reader_function(path: PathOrPaths) -> list[LayerData]:
     assert isinstance(path, str), "Should not have been called with multiple paths"
 
     bf = BioFile(path).open()
-    fname = os.path.split(path)[-1].rsplit(".", 1)[0]
     if bf.series_count() == 1:
         indices = [0]
     else:
@@ -88,7 +88,7 @@ def _reader_function(path: PathOrPaths) -> list[LayerData]:
         kwargs = {
             "rgb": series.is_rgb,
             "channel_axis": channel_axis,
-            "name": f"{fname} (Series {i})",
+            "name": layer_name(bf, i),
             "axis_labels": axis_labels,
             "scale": scale,
             "units": units,

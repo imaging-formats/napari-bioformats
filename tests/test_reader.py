@@ -85,7 +85,7 @@ def test_single_series_does_not_prompt(fake_file, monkeypatch):
 
     ((_, kwargs, _),) = read(path)
 
-    assert kwargs["name"] == f"{Path(path).stem} (Series 0)"
+    assert kwargs["name"] == f"{Path(path).stem} - test"
     assert len(kwargs["metadata"]["ome_types"].images) == 1
 
 
