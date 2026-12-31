@@ -6,7 +6,7 @@ contributions:
       python_name: napari_bioformats._plugin:get_reader
   readers:
     - command: napari-bioformats.read_file
-      accepts_directories: true
+      accepts_directories: false
       filename_patterns:
         - "*.jpf"
         - "*.dti"
