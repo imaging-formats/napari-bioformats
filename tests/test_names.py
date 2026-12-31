@@ -49,5 +49,17 @@ def test_layer_name(fake_file):
     path = Path(fake_file("series=2"))
     with BioFile(path) as bf:
         bf.ome_metadata.images[1].name = None
-        assert layer_name(bf, 0) == f"{path.stem} - test (Series 0)"
-        assert layer_name(bf, 1) == f"{path.stem} (Series 1)"
+        assert layer_name(bf, 0) == [f"{path.stem} - test (Series 0)"]
+        assert layer_name(bf, 1) == [f"{path.stem} (Series 1)"]
+
+
+def test_layer_name_channels(fake_file):
+    path = Path(fake_file("sizeC=2"))
+    name = f"{path.stem} - test"
+    with BioFile(path) as bf:
+        channels = bf.ome_metadata.images[0].pixels.channels
+        channels[0].name = "DAPI"
+        assert layer_name(bf, 0) == [f"{name} [DAPI]", name]
+
+        channels.pop()  # fewer than in the data
+        assert layer_name(bf, 0) == name

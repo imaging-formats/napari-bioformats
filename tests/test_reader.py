@@ -83,23 +83,20 @@ def test_single_series_does_not_prompt(fake_file, monkeypatch):
     )
     path = fake_file()
 
-    ((_, kwargs, _),) = read(path)
+    (layer,) = read_into_viewer(path)
 
-    assert kwargs["name"] == f"{Path(path).stem} - test"
-    assert len(kwargs["metadata"]["ome_types"].images) == 1
+    assert layer.name == f"{Path(path).stem} - test"
+    assert len(layer.metadata["ome_types"].images) == 1
 
 
 def test_only_selected_series_are_read(fake_file, monkeypatch):
     monkeypatch.setattr(_series_selector, "get_series", lambda bf: [0, 2])
 
-    layers = read(fake_file("series=3"))
+    layers = read_into_viewer(fake_file("series=3"))
 
-    assert [kwargs["name"][-10:] for _, kwargs, _ in layers] == [
-        "(Series 0)",
-        "(Series 2)",
-    ]
+    assert [layer.name[-10:] for layer in layers] == ["(Series 0)", "(Series 2)"]
     # the first pixels of a fake image hold its series index
-    assert [np.asarray(data).flat[0] for data, _, _ in layers] == [0, 2]
+    assert [np.asarray(layer.data).flat[0] for layer in layers] == [0, 2]
 
 
 def test_cancelled_selection_adds_no_layers(fake_file, monkeypatch):

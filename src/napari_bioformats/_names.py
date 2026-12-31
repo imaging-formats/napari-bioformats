@@ -34,11 +34,22 @@ def series_name(bf: BioFile, series: int) -> str:
     return name.removeprefix(f"{fname} ").strip()
 
 
-def layer_name(bf: BioFile, series: int) -> str:
-    """Return the layer name for a series."""
+def layer_name(bf: BioFile, series: int) -> str | list[str]:
+    """Return a layer name for each channel of a series.
+
+    Or a single name if the channels in the metadata don't match the data.
+    """
     name = file_stem(bf.filename)
     if own_name := series_name(bf, series):
         name += f" - {own_name}"
     if len(bf) > 1:
         name += f" (Series {series})"
-    return name
+
+    try:
+        channels = bf.ome_metadata.images[series].pixels.channels
+    except IndexError:
+        return name
+    # napari needs exactly one name per channel, and numbers any duplicates
+    if len(channels) != bf[series].shape[1]:
+        return name
+    return [f"{name} [{ch.name}]" if ch.name else name for ch in channels]
