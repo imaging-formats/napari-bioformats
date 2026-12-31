@@ -15,13 +15,15 @@ if TYPE_CHECKING:
     PathOrPaths = str | Sequence[str]
     ReaderFunction = Callable[[PathOrPaths], list[LayerData]]
 
-SUFFIXES = tuple(BioFile.list_supported_suffixes())
+# Bio-Formats suffixes have no leading dot, and include '' for extension-less
+# formats, which would make `str.endswith` match every path.
+SUFFIXES = tuple(f".{s}" for s in BioFile.list_supported_suffixes() if s)
 
 
 def get_reader(path: PathOrPaths) -> ReaderFunction | None:
     """Napari reader plugin hook"""
     if isinstance(path, str):
-        if path.endswith(SUFFIXES):
+        if path.lower().endswith(SUFFIXES):
             return _reader_function
     return None
 

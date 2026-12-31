@@ -13,6 +13,20 @@ if TYPE_CHECKING:
 DIMS = "sizeX=16&sizeY=8&sizeZ=3&sizeC=2"
 
 
+@pytest.mark.parametrize(
+    ("path", "supported"),
+    [
+        ("a.ome.tif", True),
+        ("A.TIF", True),
+        ("a.xyz", False),
+        ("a_tif", False),  # suffix without the dot
+        (["a.tif", "b.tif"], False),
+    ],
+)
+def test_get_reader(path: str | list[str], supported: bool) -> None:
+    assert (get_reader(path) is not None) == supported
+
+
 # Bio-Formats "fake" files are generated from the key=value pairs in the filename
 @pytest.mark.parametrize(
     ("fake_params", "scale", "units"),
