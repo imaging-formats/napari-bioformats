@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 from bffile import BioFile, Series
 from qtpy.QtCore import QEventLoop, QTimer
 from qtpy.QtGui import QImage
-from qtpy.QtWidgets import QApplication, QCheckBox, QPushButton
+from qtpy.QtWidgets import QApplication, QCheckBox, QLabel, QPushButton
 
 from napari_bioformats import _series_selector as ss
 
@@ -59,6 +61,22 @@ def test_ndarray_to_qimage(shape, fmt):
     qimg = ss._ndarray_to_qimage(np.zeros(shape, dtype=np.uint8))
     assert (qimg.height(), qimg.width()) == shape[:2]
     assert qimg.format() == fmt
+
+
+def test_dialog_names(qapp, three_series):
+    path = Path(three_series.filename)
+    three_series.ome_metadata.images[1].name = None
+
+    dialog = ss.SeriesOptionsDialog(three_series)
+    labels = [label.text() for label in dialog.findChildren(QLabel)]
+    dialog.reject()
+
+    assert path.name in dialog.windowTitle()
+    assert [text for text in labels if text.startswith("Series")] == [
+        "Series 0: test",
+        f"Series 1: {path.stem}",  # no image name
+        "Series 2: test 3",
+    ]
 
 
 def test_dialog_thumbnails(qapp, three_series, monkeypatch):

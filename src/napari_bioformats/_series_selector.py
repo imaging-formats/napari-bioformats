@@ -20,6 +20,8 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
+from ._names import file_stem, series_name
+
 if TYPE_CHECKING:
     from bffile import BioFile, Series
     from qtpy.QtGui import QPaintEvent
@@ -198,7 +200,7 @@ class SeriesOptionsDialog(QDialog):
 
     def __init__(self, biofile: BioFile, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Bio-Formats Series")
+        self.setWindowTitle(f"Bio-Formats Series - {Path(biofile.filename).name}")
         self.setMinimumWidth(400)
 
         # scrollable area for series rows
@@ -208,9 +210,9 @@ class SeriesOptionsDialog(QDialog):
         rows_layout.setSpacing(2)
 
         self._rows: list[SeriesRow] = []
-        fname = Path(biofile.filename).stem
         for series in biofile:
-            title, subtitle = _format_series_info(series, fname)
+            name = series_name(biofile, series.index) or file_stem(biofile.filename)
+            title, subtitle = _format_series_info(series, name)
             row = SeriesRow(title, subtitle)
             self._rows.append(row)
             rows_layout.addWidget(row)
