@@ -1,25 +1,48 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from pathlib import Path
 
+import numpy as np
 import pytest
 from napari.components import ViewerModel
 
+from napari_bioformats import _series_selector
 from napari_bioformats._plugin import get_reader
 
-if TYPE_CHECKING:
-    from pathlib import Path
 
-DIMS = "sizeX=16&sizeY=8&sizeZ=3&sizeC=2"
+def read(path):
+    reader = get_reader(path)
+    assert reader is not None
+    return reader(path)
 
 
-# Bio-Formats "fake" files are generated from the key=value pairs in the filename
+def read_into_viewer(path):
+    viewer = ViewerModel()
+    for data, kwargs, _ in read(path):
+        viewer.add_image(data, **kwargs)
+    return viewer.layers
+
+
 @pytest.mark.parametrize(
-    ("fake_params", "scale", "units"),
+    ("path", "supported"),
+    [
+        ("a.ome.tif", True),
+        ("A.TIF", True),
+        ("a.xyz", False),
+        ("a_tif", False),  # suffix without the dot
+        (["a.tif", "b.tif"], False),
+    ],
+)
+def test_get_reader(path, supported):
+    assert (get_reader(path) is not None) == supported
+
+
+@pytest.mark.parametrize(
+    ("params", "scale", "units"),
     [
         (
-            "physicalSizeX=0.25&physicalSizeY=0.25&physicalSizeZ=2",
-            (1, 2, 0.25, 0.25),
+            "physicalSizeX=0.25&physicalSizeY=0.5&physicalSizeZ=2",
+            (1, 2, 0.5, 0.25),
             ("pixel", "micrometer", "micrometer", "micrometer"),
         ),
         (
@@ -27,29 +50,59 @@ DIMS = "sizeX=16&sizeY=8&sizeZ=3&sizeC=2"
             (1, 20, 5, 5),
             ("pixel", "nanometer", "nanometer", "nanometer"),
         ),
+        (
+            "physicalSizeX=0.25&physicalSizeY=0.5",  # e.g. a 2D image
+            (1, 1, 0.5, 0.25),
+            ("pixel", "pixel", "micrometer", "micrometer"),
+        ),
         ("", (1, 1, 1, 1), ("pixel",) * 4),
     ],
 )
-def test_scale_and_units(
-    tmp_path: Path,
-    fake_params: str,
-    scale: tuple[float, ...],
-    units: tuple[str, ...],
-) -> None:
-    path = tmp_path / f"test&{DIMS}&{fake_params}.fake"
-    path.touch()
+def test_scale_and_units(fake_file, params, scale, units):
+    layers = read_into_viewer(fake_file(f"sizeZ=3&sizeC=2&{params}"))
 
-    reader = get_reader(str(path))
-    assert reader is not None
-    layer_data = reader(str(path))
-
-    viewer = ViewerModel()
-    for data, kwargs, _ in layer_data:
-        viewer.add_image(data, **kwargs)
-
-    assert len(viewer.layers) == 2  # one per channel
-    for layer in viewer.layers:
+    assert len(layers) == 2  # one per channel
+    for layer in layers:
         assert layer.data.shape == (1, 3, 8, 16)
         assert layer.axis_labels == ("t", "z", "y", "x")
         assert tuple(layer.scale) == pytest.approx(scale)
         assert tuple(str(u) for u in layer.units) == units
+
+
+def test_multiresolution_rgb(fake_file):
+    (layer,) = read_into_viewer(fake_file("resolutions=2&sizeC=3&rgb=3"))
+
+    assert layer.rgb
+    assert layer.multiscale
+    assert [level.shape for level in layer.data] == [(1, 1, 8, 16, 3), (1, 1, 4, 8, 3)]
+
+
+def test_single_series_does_not_prompt(fake_file, monkeypatch):
+    monkeypatch.setattr(
+        _series_selector, "get_series", lambda bf: pytest.fail("should not prompt")
+    )
+    path = fake_file()
+
+    ((_, kwargs, _),) = read(path)
+
+    assert kwargs["name"] == f"{Path(path).stem} (Series 0)"
+    assert len(kwargs["metadata"]["ome_types"].images) == 1
+
+
+def test_only_selected_series_are_read(fake_file, monkeypatch):
+    monkeypatch.setattr(_series_selector, "get_series", lambda bf: [0, 2])
+
+    layers = read(fake_file("series=3"))
+
+    assert [kwargs["name"][-10:] for _, kwargs, _ in layers] == [
+        "(Series 0)",
+        "(Series 2)",
+    ]
+    # the first pixels of a fake image hold its series index
+    assert [np.asarray(data).flat[0] for data, _, _ in layers] == [0, 2]
+
+
+def test_cancelled_selection_adds_no_layers(fake_file, monkeypatch):
+    monkeypatch.setattr(_series_selector, "get_series", lambda bf: [])
+
+    assert read(fake_file("series=2")) == [(None,)]  # napari's "nothing to add"

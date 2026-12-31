@@ -6,12 +6,59 @@ on:
     tags: [v*]
   pull_request:
   workflow_dispatch:
+  schedule:
+    # run once a month on the first day of the month at 00:00
+    - cron: "0 0 1 * *"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  test:
+    name: Test ${{ matrix.os }} py${{ matrix.python-version }} ${{ matrix.resolution }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      # Java and Bio-Formats versions are tested in bffile's CI
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python-version: ["3.14"]
+        resolution: ["highest"]
+        include:
+          - os: ubuntu-latest
+            python-version: "3.11"
+            resolution: "highest"
+          - os: ubuntu-latest
+            python-version: "3.11"
+            resolution: "lowest-direct"
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install Qt libraries
+        if: runner.os == 'Linux'
+        uses: pyvista/setup-headless-display-action@10e6efb97af3cd1523828f0e22c39f0e4567f3e4 # v5.2.0
+        with:
+          qt: true
+          pyvista: false
+
+      - name: Install Dependencies
+        run: uv sync --group test
+        env:
+          UV_NO_DEV: 1
+          UV_RESOLUTION: ${{ matrix.resolution }}
+          UV_PRERELEASE: ${{ github.event_name == 'schedule' && 'allow' || 'if-necessary-or-explicit' }}
+
+      - name: Test
+        run: uv run --no-sync pytest -v -p no:faulthandler
+        env:
+          PYTEST_ADDOPTS: ${{ matrix.resolution == 'lowest-direct' && '-W ignore' || '' }}
+
   build-and-inspect-package:
     name: Build & inspect package.
     runs-on: ubuntu-latest
@@ -23,7 +70,7 @@ jobs:
 
   upload-to-pypi:
     name: Upload package to PyPI
-    needs: build-and-inspect-package
+    needs: [test, build-and-inspect-package]
     if: success() && startsWith(github.ref, 'refs/tags/') && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     permissions:
