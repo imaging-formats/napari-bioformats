@@ -306,6 +306,7 @@ def get_series(biofile: BioFile) -> list[int]:
         None,
     )
     dialog = SeriesOptionsDialog(biofile, parent=parent)
-    if dialog.exec() == QDialog.DialogCode.Accepted:
-        return dialog.selected_indices()
-    return []
+    accepted = dialog.exec() == QDialog.DialogCode.Accepted
+    indices = dialog.selected_indices() if accepted else []
+    dialog.deleteLater()  # or the main window keeps it, and the file, alive
+    return indices
