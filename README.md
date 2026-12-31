@@ -1,6 +1,6 @@
 # napari-bioformats: Bio-Formats plugin for napari using [bffile](https://github.com/imaging-formats/bffile)
 
-[![License](https://img.shields.io/pypi/l/napari-bioformats.svg?color=green)](https://github.com/napari/napari-bioformats/raw/master/LICENSE)
+[![License](https://img.shields.io/pypi/l/napari-bioformats.svg?color=green)](https://github.com/imaging-formats/napari-bioformats/blob/main/LICENSE)
 [![PyPI](https://img.shields.io/pypi/v/napari-bioformats.svg?color=green)](https://pypi.org/project/napari-bioformats)
 [![Conda](https://img.shields.io/conda/v/conda-forge/napari-bioformats)](https://anaconda.org/conda-forge/napari-bioformats)
 [![Python Version](https://img.shields.io/pypi/pyversions/napari-bioformats.svg?color=green)](https://python.org)
@@ -12,8 +12,8 @@
 Use the classic Java-based OME Bio-Formats reader you know and love from ImageJ/Fiji, QuPath, etc. in napari to open >100 different imaging file formats (for details, see the [Bio-Formats documentation](https://bio-formats.readthedocs.io/en/stable/formats/index.html)).
 
 This plugin leverages [`bffile`](https://imaging-formats.github.io/bffile/), a modern Bio-Formats wrapper for Python: 
-- "Batteries include": no special Java setup is required
-- Layer data is returned as [LazyBioArray](https://imaging-formats.github.io/bffile/api/#bffile.LazyBioArray) with full lazy indexing and slicing (with no additional dependencis on dask/xarray/zarr)
+- "Batteries included": no special Java setup is required
+- Layer data is returned as [LazyBioArray](https://imaging-formats.github.io/bffile/api/#bffile.LazyBioArray) with full lazy indexing and slicing (with no additional dependencies on dask/xarray/zarr)
 - Basic OME metadata handling to identify channel axis and scale
 - Automatic handling of multiple resolution levels as napari MultiScaleData
 
