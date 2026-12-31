@@ -135,5 +135,8 @@ source = ["napari_bioformats"]
 [tool.check-manifest]
 ignore = [".pre-commit-config.yaml", ".ruff_cache/**/*", "tests/**/*"]
 
+[tool.typos.files]
+extend-exclude = ["napari.yaml"] # file suffixes
+
 [tool.typos.default]
 extend-ignore-identifiers-re = ["(?i)nd2?.*", "(?i)ome", "AIMD", "ot"]

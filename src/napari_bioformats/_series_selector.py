@@ -4,7 +4,14 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
-from qtpy.QtCore import QObject, QRectF, Qt, QThread, QTimer, Signal
+from qtpy.QtCore import (
+    QObject,
+    QRectF,
+    Qt,
+    QThread,
+    QTimer,
+    Signal,  # pyright: ignore[reportPrivateImportUsage]
+)
 from qtpy.QtGui import QColor, QImage, QPainter, QPen, QPixmap
 from qtpy.QtWidgets import (
     QApplication,
