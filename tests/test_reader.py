@@ -1,24 +1,30 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 import pytest
 from napari.components import ViewerModel
+from napari.layers import Image
 
 from napari_bioformats import _series_selector
 from napari_bioformats._plugin import get_reader
 
+if TYPE_CHECKING:
+    from napari.components import LayerList
+    from napari.types import FullLayerData, LayerData
 
-def read(path):
+
+def read(path: str) -> list[LayerData]:
     reader = get_reader(path)
     assert reader is not None
     return reader(path)
 
 
-def read_into_viewer(path):
+def read_into_viewer(path: str) -> LayerList:
     viewer = ViewerModel()
-    for data, kwargs, _ in read(path):
+    for data, kwargs, _ in cast("list[FullLayerData]", read(path)):
         viewer.add_image(data, **kwargs)
     return viewer.layers
 
@@ -72,6 +78,7 @@ def test_scale_and_units(fake_file, params, scale, units):
 def test_multiresolution_rgb(fake_file):
     (layer,) = read_into_viewer(fake_file("resolutions=2&sizeC=3&rgb=3"))
 
+    assert isinstance(layer, Image)
     assert layer.rgb
     assert layer.multiscale
     assert [level.shape for level in layer.data] == [(1, 1, 8, 16, 3), (1, 1, 4, 8, 3)]
