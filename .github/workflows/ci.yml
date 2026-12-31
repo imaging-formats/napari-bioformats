@@ -30,7 +30,7 @@ jobs:
       - run: uv run pyright
 
   test:
-    name: Test ${{ matrix.os }} py${{ matrix.python-version }} ${{ matrix.resolution }}
+    name: Test ${{ matrix.os }} py${{ matrix.python-version }} ${{ matrix.qt }} ${{ matrix.resolution }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
@@ -39,13 +39,20 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         python-version: ["3.14"]
+        qt: ["pyqt6"]
         resolution: ["highest"]
         include:
           - os: ubuntu-latest
-            python-version: "3.11"
+            python-version: "3.14"
+            qt: "pyside6"
             resolution: "highest"
           - os: ubuntu-latest
             python-version: "3.11"
+            qt: "pyqt6"
+            resolution: "highest"
+          - os: ubuntu-latest
+            python-version: "3.11"
+            qt: "pyqt6"
             resolution: "lowest-direct"
 
     steps:
@@ -68,9 +75,17 @@ jobs:
           UV_RESOLUTION: ${{ matrix.resolution }}
           UV_PRERELEASE: ${{ github.event_name == 'schedule' && 'allow' || 'if-necessary-or-explicit' }}
 
+      # the test group installs PyQt6: remove it so that only PySide6 is importable
+      - name: Replace PyQt6 with PySide6
+        if: matrix.qt == 'pyside6'
+        run: |
+          uv pip install "napari[pyside6]"
+          uv pip uninstall pyqt6 pyqt6-qt6 pyqt6-sip
+
       - name: Test
         run: uv run --no-sync pytest -v -p no:faulthandler
         env:
+          QT_API: ${{ matrix.qt }}
           PYTEST_ADDOPTS: ${{ matrix.resolution == 'lowest-direct' && '-W ignore' || '' }}
 
   build-and-inspect-package:
