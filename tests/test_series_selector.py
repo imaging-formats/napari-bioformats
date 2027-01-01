@@ -5,9 +5,15 @@ from pathlib import Path
 import numpy as np
 import pytest
 from bffile import BioFile, Series
-from qtpy.QtCore import QEventLoop, QTimer
+from qtpy.QtCore import QEvent, QEventLoop, QTimer
 from qtpy.QtGui import QImage
-from qtpy.QtWidgets import QApplication, QCheckBox, QLabel, QPushButton
+from qtpy.QtWidgets import (
+    QApplication,
+    QCheckBox,
+    QLabel,
+    QMainWindow,
+    QPushButton,
+)
 
 from napari_bioformats import _series_selector as ss
 
@@ -125,6 +131,25 @@ def test_get_series(qapp, three_series, monkeypatch, buttons, expected):
     monkeypatch.setattr(ss.SeriesOptionsDialog, "exec", tick_second_series_then_click)
 
     assert ss.get_series(three_series) == expected
+
+
+def test_get_series_deletes_the_dialog(qapp, three_series, monkeypatch):
+    """The main window would otherwise keep it, and its open file, until exit."""
+    window = QMainWindow()
+    parents = []
+
+    def cancel(dialog):
+        parents.append(dialog.parent())
+        dialog.reject()
+        return dialog.result()
+
+    monkeypatch.setattr(ss.SeriesOptionsDialog, "exec", cancel)
+    ss.get_series(three_series)
+    # deleteLater() waits for the event loop, which isn't running here
+    qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
+
+    assert parents == [window]
+    assert not window.findChildren(ss.SeriesOptionsDialog)
 
 
 def test_get_series_without_qapp(three_series, monkeypatch):
