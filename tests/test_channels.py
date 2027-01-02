@@ -4,7 +4,12 @@ import pytest
 from bffile import BioFile
 from ome_types.model import Color
 
-from napari_bioformats._channels import channel_colormaps, series_channels
+from napari_bioformats._channels import (
+    channel_axis,
+    channel_colormaps,
+    is_rgb,
+    series_channels,
+)
 
 # OME stores a color as a signed 32-bit RGBA integer
 RED = Color("#ff0000").as_int32()
@@ -12,6 +17,26 @@ GREEN = Color("#00ff00").as_int32()
 ORANGE_TRANSPARENT = Color("#ff550000").as_int32()
 WHITE = Color("#ffffff").as_int32()
 BLACK = Color("#000000").as_int32()
+
+
+@pytest.mark.parametrize(
+    ("params", "rgb", "axis"),
+    [
+        ("sizeC=3", False, 1),  # 3 channels
+        ("sizeC=3&rgb=3", True, 1),
+        ("sizeC=4&rgb=4", True, 1),
+        ("sizeC=6&rgb=3", True, 1),  # 2 channels that are both RGB
+        ("sizeC=2&rgb=2", False, 5),
+        ("sizeC=5&rgb=5", False, 5),
+        ("sizeC=4&rgb=2", False, 5),  # 2 channels with 2 samples each
+    ],
+)
+def test_rgb_and_channel_axis(fake_file, params, rgb, axis):
+    with BioFile(fake_file(params)) as bf:
+        assert is_rgb(bf[0]) == rgb
+        assert channel_axis(bf[0]) == axis
+        # there is no metadata for each sample
+        assert bool(series_channels(bf, 0)) == (axis == 1)
 
 
 @pytest.mark.parametrize(

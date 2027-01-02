@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from bffile import BioFile
 
-from ._channels import channel_colormaps
+from ._channels import channel_axis, channel_colormaps, is_rgb
 from ._names import layer_name
 
 if TYPE_CHECKING:
@@ -67,7 +67,6 @@ def _reader_function(path: PathOrPaths) -> list[LayerData]:
     if not indices:
         return [(None,)]
 
-    split_channels = True
     ome_meta = bf.ome_metadata
     layers = []
     for i in indices:
@@ -79,8 +78,8 @@ def _reader_function(path: PathOrPaths) -> list[LayerData]:
         else:
             data = series.as_array()
 
-        # data is TCZYX (or TCZYXS for rgb); napari doesn't take a scale for the
-        # rgb axis, so these always have one entry per TCZYX axis.
+        # One entry per TCZYX axis. If there is a sample axis (TCZYXS), napari either
+        # shows it as RGB, which takes no scale, or splits it into layers.
         axis_labels = list("tczyx")
         scale = [1.0] * 5
         units = ["pixel"] * 5
@@ -99,17 +98,15 @@ def _reader_function(path: PathOrPaths) -> list[LayerData]:
         except (IndexError, AttributeError):
             pass
 
-        if split_channels:
+        axis = channel_axis(series)
+        if axis == 1:  # napari splits C into layers, so they don't have it
             axis_labels.pop(1)
             scale.pop(1)
             units.pop(1)
-            channel_axis = 1
-        else:
-            channel_axis = None
 
         kwargs = {
-            "rgb": series.is_rgb,
-            "channel_axis": channel_axis,
+            "rgb": is_rgb(series),
+            "channel_axis": axis,
             "name": layer_name(bf, i),
             "colormap": channel_colormaps(bf, i),
             "axis_labels": axis_labels,
