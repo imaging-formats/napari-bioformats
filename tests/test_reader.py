@@ -7,7 +7,7 @@ from unittest.mock import Mock
 
 import numpy as np
 import pytest
-from bffile import BioFile
+from bffile import BioFile, Series
 from napari.components import ViewerModel
 from napari.layers import Image
 from napari.utils.colormaps import ensure_colormap
@@ -107,6 +107,36 @@ def test_multiresolution_rgb(fake_file):
     assert layer.rgb
     assert layer.multiscale
     assert [level.shape for level in layer.data] == [(1, 1, 8, 16, 3), (1, 1, 4, 8, 3)]
+
+
+@pytest.mark.parametrize("samples", [2, 5])
+def test_samples_that_are_not_rgb_are_split_into_layers(fake_file, samples):
+    """e.g. a TIFF with 2 channels in one page, or a grayscale PNG with alpha."""
+    path = fake_file(f"sizeC={samples}&rgb={samples}&sizeZ=3&physicalSizeX=0.5")
+    with BioFile(path) as bf:
+        assert bf[0].shape == (1, 1, 3, 8, 16, samples)
+        expected = np.asarray(bf[0].as_array())
+
+    layers = read_into_viewer(path)
+
+    assert len(layers) == samples
+    for i, layer in enumerate(layers):
+        assert isinstance(layer, Image)
+        assert not layer.rgb
+        assert layer.axis_labels == ("t", "c", "z", "y", "x")
+        assert tuple(layer.scale) == (1, 1, 1, 1, 0.5)
+        np.testing.assert_array_equal(layer.data, expected[..., i])
+
+
+def test_one_sample_reported_as_rgb(fake_file, monkeypatch):
+    """Bio-Formats does this for the "macro mask image" of some NDPI files."""
+    monkeypatch.setattr(Series, "is_rgb", True)
+
+    (layer,) = read_into_viewer(fake_file())
+
+    assert isinstance(layer, Image)
+    assert not layer.rgb
+    assert layer.data.shape == (1, 1, 8, 16)
 
 
 def test_single_series_does_not_prompt(fake_file, monkeypatch):
