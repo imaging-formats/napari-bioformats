@@ -14,7 +14,7 @@ Use the classic Java-based OME Bio-Formats reader you know and love from ImageJ/
 This plugin leverages [`bffile`](https://imaging-formats.github.io/bffile/), a modern Bio-Formats wrapper for Python: 
 - "Batteries included": no special Java setup is required
 - Layer data is returned as [LazyBioArray](https://imaging-formats.github.io/bffile/api/#bffile.LazyBioArray) with full lazy indexing and slicing (with no additional dependencies on dask/xarray/zarr)
-- Basic OME metadata handling to identify channel axis and scale
+- Basic OME metadata handling to identify channel axis, names and colors, and scale
 - Automatic handling of multiple resolution levels as napari MultiScaleData
 
 Additionally, it provides a convenient Series selection widget allowing you to choose what to load when a file contains multiple Series.
