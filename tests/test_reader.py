@@ -7,6 +7,8 @@ import numpy as np
 import pytest
 from napari.components import ViewerModel
 from napari.layers import Image
+from napari.utils.colormaps import ensure_colormap
+from ome_types.model import Color
 
 from napari_bioformats import _series_selector
 from napari_bioformats._plugin import get_reader
@@ -73,6 +75,26 @@ def test_scale_and_units(fake_file, params, scale, units):
         assert layer.axis_labels == ("t", "z", "y", "x")
         assert tuple(layer.scale) == pytest.approx(scale)
         assert tuple(str(u) for u in layer.units) == units
+
+
+RED = Color("#ff0000").as_int32()
+ORANGE = Color("#ff5500").as_int32()
+
+
+@pytest.mark.parametrize(
+    ("params", "colormaps"),
+    [
+        (f"color_0={RED}&color_1={ORANGE}", ["red", "#ff5500"]),
+        ("", ["magenta", "green"]),  # napari's defaults
+    ],
+)
+def test_colormaps(fake_file, params, colormaps):
+    layers = read_into_viewer(fake_file(f"sizeC=2&{params}"))
+
+    for layer, expected in zip(layers, colormaps, strict=True):
+        assert isinstance(layer, Image)
+        expected = ensure_colormap(expected)
+        np.testing.assert_allclose(layer.colormap.colors, expected.colors)
 
 
 def test_multiresolution_rgb(fake_file):

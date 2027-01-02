@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 from bffile import BioFile
 
+from ._channels import channel_colormaps
 from ._names import layer_name
 
 if TYPE_CHECKING:
@@ -89,6 +90,7 @@ def _reader_function(path: PathOrPaths) -> list[LayerData]:
             "rgb": series.is_rgb,
             "channel_axis": channel_axis,
             "name": layer_name(bf, i),
+            "colormap": channel_colormaps(bf, i),
             "axis_labels": axis_labels,
             "scale": scale,
             "units": units,

@@ -6,6 +6,8 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ._channels import series_channels
+
 if TYPE_CHECKING:
     from bffile import BioFile
 
@@ -45,11 +47,8 @@ def layer_name(bf: BioFile, series: int) -> str | list[str]:
     if len(bf) > 1:
         name += f" (Series {series})"
 
-    try:
-        channels = bf.ome_metadata.images[series].pixels.channels
-    except IndexError:
-        return name
     # napari needs exactly one name per channel, and numbers any duplicates
-    if len(channels) != bf[series].shape[1]:
+    channels = series_channels(bf, series)
+    if not channels:
         return name
     return [f"{name} [{ch.name}]" if ch.name else name for ch in channels]
