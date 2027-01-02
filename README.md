@@ -21,7 +21,7 @@ Additionally, it provides a convenient Series selection widget allowing you to c
 
 ## Installation
 
-You can install the plugin using the built-in napari Plugin manager in the Plugins menu or from either conda-forge or PyPI over a wide range of Python versions (3.10-3.14) using your favorite package manager. E.g.:
+You can install the plugin using the built-in napari Plugin manager in the Plugins menu or from either conda-forge or PyPI over a wide range of Python versions (3.11-3.14) using your favorite package manager. E.g.:
 
 ```bash
 conda install napari-bioformats
@@ -38,6 +38,17 @@ pip install napari-bioformats
 >
 > This package automatically downloads and manages the Java runtime using
 > [cjdk](https://github.com/cachedjdk/cjdk) (via [scyjava](https://github.com/scijava/scyjava)).
+
+## Parallel reads
+
+Large reads (many planes, or many tiles of a whole-slide image) are split across
+several Bio-Formats readers. By default, each file uses up to one reader per CPU,
+with a maximum of 8. Extra readers are only opened when needed, but each one uses
+memory and an open file handle. To change the limit, set the
+`NAPARI_BIOFORMATS_READERS` environment variable before opening a file, e.g. to
+`1` to turn off parallel reads.
+
+For more information please see [the bffile documentation](https://imaging-formats.github.io/bffile/).
 
 ## Contributing
 
